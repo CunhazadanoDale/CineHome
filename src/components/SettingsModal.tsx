@@ -2,14 +2,18 @@ import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   ExternalLink,
-  KeyRound,
   Loader2,
   RotateCcw,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
 import { useAppState } from '../context/AppStateContext';
-import { DEFAULT_EMBED_BASE_URL } from '../lib/embed';
+import {
+  DEFAULT_EMBED_BASE_URL,
+  DEFAULT_PLAYER_OPTIONS,
+  type BingePlayerOptions,
+} from '../lib/embed';
 import { validateTmdbKey } from '../lib/tmdb';
 
 export function SettingsModal() {
@@ -20,6 +24,8 @@ export function SettingsModal() {
     setTmdbKey,
     embedBaseUrl,
     setEmbedBaseUrl,
+    playerOptions,
+    setPlayerOptions,
     clearHistory,
     resetAllData,
     history,
@@ -28,6 +34,7 @@ export function SettingsModal() {
 
   const [keyDraft, setKeyDraft] = useState(tmdbKey);
   const [embedDraft, setEmbedDraft] = useState(embedBaseUrl);
+  const [optionsDraft, setOptionsDraft] = useState<BingePlayerOptions>(playerOptions);
   const [status, setStatus] = useState<'idle' | 'testing' | 'ok' | 'error'>('idle');
   const [feedback, setFeedback] = useState('');
 
@@ -35,10 +42,11 @@ export function SettingsModal() {
     if (settingsOpen) {
       setKeyDraft(tmdbKey);
       setEmbedDraft(embedBaseUrl);
+      setOptionsDraft(playerOptions);
       setStatus('idle');
       setFeedback('');
     }
-  }, [settingsOpen, tmdbKey, embedBaseUrl]);
+  }, [settingsOpen, tmdbKey, embedBaseUrl, playerOptions]);
 
   if (!settingsOpen) return null;
 
@@ -49,19 +57,21 @@ export function SettingsModal() {
     if (!cleanKey) {
       setTmdbKey('');
       setEmbedBaseUrl(cleanEmbed);
+      setPlayerOptions(optionsDraft);
       setStatus('ok');
-      setFeedback('Configurações salvas (sem chave do TMDB).');
+      setFeedback('Configurações salvas! Usando catálogo IMDb/Cinemeta (sem chave).');
       return;
     }
 
     setStatus('testing');
-    setFeedback('Testando chave na API do TMDB...');
+    setFeedback('Testando chave opcional na API do TMDB...');
     try {
       await validateTmdbKey(cleanKey);
       setTmdbKey(cleanKey);
       setEmbedBaseUrl(cleanEmbed);
+      setPlayerOptions(optionsDraft);
       setStatus('ok');
-      setFeedback('Chave válida! Catálogo pronto para uso.');
+      setFeedback('Salvo! Chave TMDB válida — catálogo em pt-BR ativado.');
     } catch (err) {
       setStatus('error');
       setFeedback(
@@ -79,20 +89,20 @@ export function SettingsModal() {
       onClick={closeSettings}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
-              <KeyRound className="h-5 w-5" />
+              <SlidersHorizontal className="h-5 w-5" />
             </span>
             <div>
               <h2 id="settings-title" className="text-lg font-bold text-white">
                 Configurações
               </h2>
               <p className="text-xs text-zinc-400">
-                Tudo fica salvo apenas no seu navegador (localStorage).
+                Catálogo IMDb ativo sem chave • Tudo salvo localmente.
               </p>
             </div>
           </div>
@@ -106,14 +116,153 @@ export function SettingsModal() {
           </button>
         </div>
 
-        <div className="space-y-4">
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div className="space-y-5">
+          {/* Seção BingeAPI */}
+          <div className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Player BingeAPI
+              </h3>
+              <a
+                href="https://bingeapi.com/docs/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-400 hover:text-rose-300"
+              >
+                Docs
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+
+            <div>
+              <label
+                htmlFor="embed-url"
+                className="mb-1 block text-xs font-medium text-zinc-300"
+              >
+                URL base
+              </label>
+              <input
+                id="embed-url"
+                type="url"
+                value={embedDraft}
+                onChange={(e) => setEmbedDraft(e.target.value)}
+                placeholder={DEFAULT_EMBED_BASE_URL}
+                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+              />
+              <p className="mt-1 text-[11px] text-zinc-500">
+                Gera <code className="text-zinc-400">/embed/movie/{'{id}'}</code> e{' '}
+                <code className="text-zinc-400">
+                  /embed/tv/{'{id}'}/{'{season}'}/{'{episode}'}
+                </code>
+                .
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="sub-lang"
+                  className="mb-1 block text-xs font-medium text-zinc-300"
+                >
+                  Legenda preferida
+                </label>
+                <select
+                  id="sub-lang"
+                  value={optionsDraft.subLang || ''}
+                  onChange={(e) =>
+                    setOptionsDraft((prev) => ({ ...prev, subLang: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-rose-500"
+                >
+                  <option value="por">Português (por)</option>
+                  <option value="eng">Inglês (eng)</option>
+                  <option value="spa">Espanhol (spa)</option>
+                  <option value="">Desligada</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="player-color"
+                  className="mb-1 block text-xs font-medium text-zinc-300"
+                >
+                  Cor do player
+                </label>
+                <div className="flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-950 px-2.5 py-1.5">
+                  <input
+                    id="player-color"
+                    type="color"
+                    value={`#${(optionsDraft.color || 'f43f5e').replace(/^#/, '')}`}
+                    onChange={(e) =>
+                      setOptionsDraft((prev) => ({
+                        ...prev,
+                        color: e.target.value.replace(/^#/, ''),
+                      }))
+                    }
+                    className="h-5 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
+                  />
+                  <span className="font-mono text-xs text-zinc-300">
+                    #{(optionsDraft.color || 'f43f5e').replace(/^#/, '')}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-xs text-zinc-300">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={Boolean(optionsDraft.subFallback)}
+                  onChange={(e) =>
+                    setOptionsDraft((prev) => ({
+                      ...prev,
+                      subFallback: e.target.checked,
+                    }))
+                  }
+                  className="accent-rose-500"
+                />
+                Fallback OpenSubtitles
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={Boolean(optionsDraft.autoplay)}
+                  onChange={(e) =>
+                    setOptionsDraft((prev) => ({
+                      ...prev,
+                      autoplay: e.target.checked,
+                    }))
+                  }
+                  className="accent-rose-500"
+                />
+                Autoplay inicial
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={optionsDraft.autoNext !== false}
+                  onChange={(e) =>
+                    setOptionsDraft((prev) => ({
+                      ...prev,
+                      autoNext: e.target.checked,
+                    }))
+                  }
+                  className="accent-rose-500"
+                />
+                Auto próximo ep.
+              </label>
+            </div>
+          </div>
+
+          {/* Seção TMDB opcional */}
+          <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/30 p-4">
+            <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="tmdb-key"
                 className="text-sm font-medium text-zinc-200"
               >
-                Chave da API do TMDB (v3 ou Token v4)
+                Chave TMDB{' '}
+                <span className="text-xs font-normal text-zinc-500">(opcional)</span>
               </label>
               <a
                 href="https://www.themoviedb.org/settings/api"
@@ -121,7 +270,7 @@ export function SettingsModal() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-medium text-rose-400 hover:text-rose-300"
               >
-                Pegar grátis no TMDB
+                TMDB API
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>
@@ -133,36 +282,14 @@ export function SettingsModal() {
                 setKeyDraft(e.target.value);
                 if (status !== 'idle') setStatus('idle');
               }}
-              placeholder="Cole sua API Key (v3) ou Read Access Token (v4)"
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+              placeholder="Deixe em branco para usar IMDb/Cinemeta grátis"
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
             />
-            <p className="mt-1.5 text-xs text-zinc-500">
-              Sua chave nunca é enviada para nenhum servidor além de{' '}
-              <code className="text-zinc-400">api.themoviedb.org</code>.
-            </p>
-          </div>
-
-          <div>
-            <label
-              htmlFor="embed-url"
-              className="mb-1.5 block text-sm font-medium text-zinc-200"
-            >
-              URL base do player embed
-            </label>
-            <input
-              id="embed-url"
-              type="url"
-              value={embedDraft}
-              onChange={(e) => setEmbedDraft(e.target.value)}
-              placeholder={DEFAULT_EMBED_BASE_URL}
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 font-mono text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-            />
-            <p className="mt-1.5 text-xs text-zinc-500">
-              Gera <code className="text-zinc-400">/filme/{'{id}'}</code> e{' '}
-              <code className="text-zinc-400">
-                /serie/{'{id}'}/{'{season}'}/{'{episode}'}
-              </code>
-              .
+            <p className="text-[11px] text-zinc-500">
+              Sem chave, o app usa automaticamente o catálogo público{' '}
+              <code className="text-zinc-400">v3-cinemeta.strem.io</code> (IDs IMDb,
+              capas, sinopses e episódios). Se um dia adicionar uma chave TMDB, os
+              títulos e sinopses passam a vir em português (pt-BR).
             </p>
           </div>
 
@@ -182,7 +309,7 @@ export function SettingsModal() {
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={closeSettings}
@@ -197,12 +324,12 @@ export function SettingsModal() {
               className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-5 py-2 text-sm font-semibold text-white transition hover:bg-rose-400 disabled:opacity-60"
             >
               {status === 'testing' && <Loader2 className="h-4 w-4 animate-spin" />}
-              Salvar e testar
+              Salvar
             </button>
           </div>
         </div>
 
-        <div className="mt-6 border-t border-zinc-800 pt-4">
+        <div className="mt-5 border-t border-zinc-800 pt-4">
           <p className="mb-2.5 text-xs font-medium text-zinc-400">
             Dados locais: {favorites.length} favorito(s) • {history.length} no histórico
           </p>
@@ -225,6 +352,7 @@ export function SettingsModal() {
                 resetAllData();
                 setKeyDraft('');
                 setEmbedDraft(DEFAULT_EMBED_BASE_URL);
+                setOptionsDraft(DEFAULT_PLAYER_OPTIONS);
                 setStatus('ok');
                 setFeedback('Todos os dados locais foram redefinidos.');
               }}
