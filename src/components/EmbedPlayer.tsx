@@ -1,5 +1,13 @@
-import { useState } from 'react';
-import { Cast, Check, Copy, ExternalLink, Maximize2, Play } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  Cast,
+  Check,
+  Copy,
+  ExternalLink,
+  Maximize2,
+  Play,
+  RotateCw,
+} from 'lucide-react';
 
 interface PresentationConnectionLike extends EventTarget {
   state: string;
@@ -9,6 +17,11 @@ interface PresentationWindow extends Window {
   PresentationRequest?: new (urls: string[]) => {
     start(): Promise<PresentationConnectionLike>;
   };
+}
+
+interface ScreenOrientationLock {
+  lock?(orientation: 'landscape'): Promise<void>;
+  unlock?(): void;
 }
 
 interface EmbedPlayerProps {
@@ -25,6 +38,60 @@ interface EmbedPlayerProps {
 export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
   const [copied, setCopied] = useState(false);
   const [castMessage, setCastMessage] = useState('');
+  const [playerError, setPlayerError] = useState('');
+  const [playerVersion, setPlayerVersion] = useState(0);
+
+  useEffect(() => {
+    setPlayerError('');
+    const playerOrigin = new URL(src).origin;
+    const handlePlayerMessage = (event: MessageEvent<unknown>) => {
+      if (
+        event.origin !== playerOrigin ||
+        typeof event.data !== 'object' ||
+        event.data === null
+      ) {
+        return;
+      }
+
+      const message = event.data as Record<string, unknown>;
+      if (message.source === 'bingeapi_player' && message.event === 'error') {
+        setPlayerError(
+          typeof message.info === 'string'
+            ? message.info
+            : 'O player não conseguiu iniciar a reprodução.',
+        );
+      }
+    };
+
+    window.addEventListener('message', handlePlayerMessage);
+    return () => window.removeEventListener('message', handlePlayerMessage);
+  }, [src]);
+
+  useEffect(() => {
+    let orientationLocked = false;
+    const handleFullscreenChange = () => {
+      const orientation = (screen as unknown as { orientation?: ScreenOrientationLock })
+        .orientation;
+
+      if (document.fullscreenElement && orientation?.lock) {
+        void orientation
+          .lock('landscape')
+          .then(() => {
+            orientationLocked = true;
+          })
+          .catch(() => {
+            // iOS Safari e alguns navegadores não permitem travar a orientação.
+          });
+      } else if (orientationLocked) {
+        orientation?.unlock?.();
+        orientationLocked = false;
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () =>
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
 
   const handleCast = async () => {
     const PresentationRequestConstructor = (window as PresentationWindow)
@@ -39,8 +106,13 @@ export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
 
     setCastMessage('');
     try {
-      await new PresentationRequestConstructor([src]).start();
-      setCastMessage('Player enviado para a tela selecionada.');
+      const castUrl = new URL(src);
+      // autoplay=0 exibe apenas a tela de play no dispositivo receptor.
+      castUrl.searchParams.set('autoplay', '1');
+      await new PresentationRequestConstructor([castUrl.toString()]).start();
+      setCastMessage(
+        'Player enviado. A TV abre uma sessão separada desde o início; reprodução e controles não são sincronizados.',
+      );
     } catch {
       setCastMessage('Não foi possível conectar. Verifique se a TV está disponível.');
     }
@@ -120,9 +192,9 @@ export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
         </p>
       )}
 
-      <div className="relative aspect-video w-full bg-black">
+      <div className="relative h-[55svh] min-h-[240px] max-h-[560px] w-full bg-black sm:aspect-video sm:h-auto sm:min-h-0 sm:max-h-none">
         <iframe
-          key={src}
+          key={`${src}-${playerVersion}`}
           src={src}
           width="100%"
           height="100%"
@@ -133,6 +205,31 @@ export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
           className="absolute inset-0 block h-full w-full"
         />
       </div>
+
+      {playerError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-100"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">O player informou um erro: {playerError}</p>
+            <p className="mt-1 text-amber-100/70">
+              Tente recarregar ou escolher outro servidor nas opções do player.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setPlayerError('');
+              setPlayerVersion((version) => version + 1);
+            }}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-zinc-900/70 px-3 py-2 font-semibold text-amber-100 transition hover:bg-zinc-800"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+            Recarregar
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 bg-zinc-950/60 px-4 py-2 text-[11px] text-zinc-400">
         <code className="truncate font-mono text-zinc-400">{src}</code>
