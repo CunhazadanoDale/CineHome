@@ -1,104 +1,128 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, KeyRound, Sparkles } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { DirectIdPlayerCard } from '../components/DirectIdPlayerCard';
 import { HeroBanner } from '../components/HeroBanner';
 import { MediaCarousel } from '../components/MediaCarousel';
 import { useAppState } from '../context/AppStateContext';
+import { getCinemetaCatalog } from '../lib/cinemeta';
 import { getPopular, getTopRated, getTrending } from '../lib/tmdb';
 
 export function HomePage() {
-  const { tmdbKey, hasTmdbKey, openSettings, history, favorites } = useAppState();
+  const { tmdbKey, hasTmdbKey, openSettings, history } = useAppState();
 
-  const trendingQuery = useQuery({
+  // Modo padrão (ZERO chave necessária): Cinemeta / IMDb IDs
+  const cinemetaPopularMovies = useQuery({
+    queryKey: ['cinemeta', 'movie', 'top'],
+    queryFn: () => getCinemetaCatalog('movie', 'top'),
+    enabled: !hasTmdbKey,
+    staleTime: 1000 * 60 * 15,
+  });
+
+  const cinemetaPopularSeries = useQuery({
+    queryKey: ['cinemeta', 'tv', 'top'],
+    queryFn: () => getCinemetaCatalog('tv', 'top'),
+    enabled: !hasTmdbKey,
+    staleTime: 1000 * 60 * 15,
+  });
+
+  const cinemetaTopMovies = useQuery({
+    queryKey: ['cinemeta', 'movie', 'imdbRating'],
+    queryFn: () => getCinemetaCatalog('movie', 'imdbRating'),
+    enabled: !hasTmdbKey,
+    staleTime: 1000 * 60 * 15,
+  });
+
+  const cinemetaTopSeries = useQuery({
+    queryKey: ['cinemeta', 'tv', 'imdbRating'],
+    queryFn: () => getCinemetaCatalog('tv', 'imdbRating'),
+    enabled: !hasTmdbKey,
+    staleTime: 1000 * 60 * 15,
+  });
+
+  // Modo opcional (se o usuário configurar chave TMDB): títulos/sinopses em pt-BR
+  const tmdbTrending = useQuery({
     queryKey: ['trending', 'all', 'week', tmdbKey],
     queryFn: () => getTrending(tmdbKey, 'all', 'week'),
     enabled: hasTmdbKey,
     staleTime: 1000 * 60 * 10,
   });
 
-  const popularMoviesQuery = useQuery({
+  const tmdbPopularMovies = useQuery({
     queryKey: ['popular', 'movie', tmdbKey],
     queryFn: () => getPopular(tmdbKey, 'movie'),
     enabled: hasTmdbKey,
     staleTime: 1000 * 60 * 10,
   });
 
-  const popularTvQuery = useQuery({
+  const tmdbPopularTv = useQuery({
     queryKey: ['popular', 'tv', tmdbKey],
     queryFn: () => getPopular(tmdbKey, 'tv'),
     enabled: hasTmdbKey,
     staleTime: 1000 * 60 * 10,
   });
 
-  const topRatedMoviesQuery = useQuery({
+  const tmdbTopRatedMovies = useQuery({
     queryKey: ['top_rated', 'movie', tmdbKey],
     queryFn: () => getTopRated(tmdbKey, 'movie'),
     enabled: hasTmdbKey,
     staleTime: 1000 * 60 * 10,
   });
 
-  const featured =
-    trendingQuery.data?.find((item) => item.backdropPath) || trendingQuery.data?.[0];
+  const popularMovies = hasTmdbKey
+    ? tmdbPopularMovies.data
+    : cinemetaPopularMovies.data?.slice(0, 24);
+  const popularMoviesLoading = hasTmdbKey
+    ? tmdbPopularMovies.isLoading
+    : cinemetaPopularMovies.isLoading;
 
-  const firstError =
-    trendingQuery.error ||
-    popularMoviesQuery.error ||
-    popularTvQuery.error ||
-    topRatedMoviesQuery.error;
+  const popularSeries = hasTmdbKey
+    ? tmdbPopularTv.data
+    : cinemetaPopularSeries.data?.slice(0, 24);
+  const popularSeriesLoading = hasTmdbKey
+    ? tmdbPopularTv.isLoading
+    : cinemetaPopularSeries.isLoading;
+
+  const topMovies = hasTmdbKey
+    ? tmdbTopRatedMovies.data
+    : cinemetaTopMovies.data?.slice(0, 24);
+  const topMoviesLoading = hasTmdbKey
+    ? tmdbTopRatedMovies.isLoading
+    : cinemetaTopMovies.isLoading;
+
+  const topSeries = hasTmdbKey
+    ? undefined
+    : cinemetaTopSeries.data?.slice(0, 24);
+
+  const featuredSource = hasTmdbKey
+    ? tmdbTrending.data
+    : cinemetaPopularMovies.data;
+  const featured =
+    featuredSource?.find((item) => item.backdropUrl || item.backdropPath) ||
+    featuredSource?.[0];
+  const heroLoading = hasTmdbKey
+    ? tmdbTrending.isLoading
+    : cinemetaPopularMovies.isLoading;
+
+  const firstError = hasTmdbKey
+    ? tmdbTrending.error || tmdbPopularMovies.error || tmdbPopularTv.error
+    : cinemetaPopularMovies.error || cinemetaPopularSeries.error;
 
   return (
     <div className="space-y-10">
-      {!hasTmdbKey && (
-        <section className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-gradient-to-br from-zinc-900 via-zinc-950 to-rose-950/30 p-7 sm:p-10">
-          <div className="relative z-10 max-w-2xl space-y-4">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1 text-xs font-semibold text-rose-300 ring-1 ring-rose-500/30">
-              <Sparkles className="h-3.5 w-3.5" />
-              Catálogo pessoal • 100% no seu navegador
-            </span>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
-              Seu catálogo de filmes e séries, em casa.
-            </h1>
-            <p className="text-sm leading-relaxed text-zinc-300 sm:text-base">
-              Configure sua chave gratuita da API do TMDB para destravar busca por nome,
-              pôsteres, sinopses, lista de episódios e recomendações — ou use o player
-              direto por ID logo abaixo.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={openSettings}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/25 transition hover:bg-rose-400"
-              >
-                <KeyRound className="h-4 w-4" />
-                Configurar chave do TMDB
-              </button>
-              <a
-                href="https://www.themoviedb.org/settings/api"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center rounded-xl border border-zinc-700 bg-zinc-900/70 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800"
-              >
-                Criar conta grátis no TMDB
-              </a>
-            </div>
-          </div>
-        </section>
-      )}
+      {featured && <HeroBanner item={featured} />}
 
-      {hasTmdbKey && featured && <HeroBanner item={featured} />}
-
-      {hasTmdbKey && trendingQuery.isLoading && (
+      {heroLoading && !featured && (
         <div className="h-[380px] w-full animate-pulse rounded-3xl bg-zinc-900 sm:h-[440px]" />
       )}
 
-      {hasTmdbKey && firstError && (
+      {firstError && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-5 py-4 text-sm text-rose-200">
           <div className="flex items-center gap-2.5">
             <AlertCircle className="h-5 w-5 shrink-0 text-rose-400" />
             <span>
               {firstError instanceof Error
                 ? firstError.message
-                : 'Erro ao carregar dados do TMDB.'}
+                : 'Erro ao carregar catálogo.'}
             </span>
           </div>
           <button
@@ -106,7 +130,7 @@ export function HomePage() {
             onClick={openSettings}
             className="rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
           >
-            Revisar chave
+            Configurações
           </button>
         </div>
       )}
@@ -143,39 +167,43 @@ export function HomePage() {
         />
       )}
 
-      {favorites.length > 0 && !hasTmdbKey && (
+      {hasTmdbKey && tmdbTrending.data && (
         <MediaCarousel
-          title="Minha Lista"
-          subtitle="Favoritos salvos localmente"
-          items={favorites}
+          title="Em alta na semana"
+          subtitle="Catálogo em pt-BR via TMDB"
+          items={tmdbTrending.data}
+          isLoading={tmdbTrending.isLoading}
         />
       )}
 
-      {hasTmdbKey && (
-        <>
-          <MediaCarousel
-            title="Em alta na semana"
-            subtitle="Os títulos mais comentados agora"
-            items={trendingQuery.data}
-            isLoading={trendingQuery.isLoading}
-          />
-          <MediaCarousel
-            title="Filmes populares"
-            items={popularMoviesQuery.data}
-            isLoading={popularMoviesQuery.isLoading}
-          />
-          <MediaCarousel
-            title="Séries populares"
-            items={popularTvQuery.data}
-            isLoading={popularTvQuery.isLoading}
-          />
-          <MediaCarousel
-            title="Mais bem avaliados"
-            subtitle="Clássicos e notas altas no TMDB"
-            items={topRatedMoviesQuery.data}
-            isLoading={topRatedMoviesQuery.isLoading}
-          />
-        </>
+      <MediaCarousel
+        title="Filmes populares"
+        subtitle={
+          hasTmdbKey ? 'TMDB • pt-BR' : 'Catálogo IMDb (sem precisar de chave API)'
+        }
+        items={popularMovies}
+        isLoading={popularMoviesLoading}
+      />
+
+      <MediaCarousel
+        title="Séries populares"
+        items={popularSeries}
+        isLoading={popularSeriesLoading}
+      />
+
+      <MediaCarousel
+        title="Mais bem avaliados"
+        subtitle="Clássicos e notas altas"
+        items={topMovies}
+        isLoading={topMoviesLoading}
+      />
+
+      {!hasTmdbKey && (
+        <MediaCarousel
+          title="Séries aclamadas no IMDb"
+          items={topSeries}
+          isLoading={cinemetaTopSeries.isLoading}
+        />
       )}
     </div>
   );
