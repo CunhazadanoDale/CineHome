@@ -3,13 +3,13 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Bookmark,
   Compass,
-  Film,
   Home,
   Menu,
   Search,
   Settings,
   X,
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { useAppState } from '../context/AppStateContext';
 
 export function Navbar() {
@@ -42,14 +42,10 @@ export function Navbar() {
         <div className="flex items-center gap-6">
           <Link
             to="/"
-            className="flex items-center gap-2.5 text-white transition hover:opacity-90"
+            className="flex shrink-0 items-center text-white transition hover:opacity-90"
+            aria-label="Cine Home — Início"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-orange-500 shadow-lg shadow-rose-500/25">
-              <Film className="h-5 w-5 text-white" />
-            </span>
-            <span className="text-lg font-bold tracking-tight">
-              Cine<span className="text-rose-400">Home</span>
-            </span>
+            <BrandLogo className="h-8 w-auto text-white sm:h-9" />
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
