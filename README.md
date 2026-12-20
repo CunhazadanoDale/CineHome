@@ -14,7 +14,8 @@ Seguindo a [documentação da BingeAPI](https://bingeapi.com/docs/):
 Aceita IDs do **IMDb** (`tt1375666`, `tt0903747`) ou **TMDB** (`27205`, `1396`). Temporada e episódio começam em `1` (especiais temporada `0` não são suportados pela BingeAPI e já são filtrados automaticamente).
 
 O player também suporta opções configuráveis pela UI (salvas no `localStorage`):
-- **Legenda preferida** (`sub_lang=por` + `sub_fallback=1` para OpenSubtitles)
+- **Legenda preferida** (`sub_lang=pob` para Português BR + `sub_os=1` para fallback automático no OpenSubtitles)
+- **Prioridade de servidores** (`servers`, ex: `95,87,80,84`)
 - **Cor de destaque** (`color`)
 - **Autoplay inicial** (`autoplay=0/1`)
 - **Auto próximo episódio** (`autonext=0/1`)
