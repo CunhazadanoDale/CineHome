@@ -91,11 +91,22 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   });
 
   const [playerOptions, setPlayerOptionsState] = useState<BingePlayerOptions>(() => {
-    const stored = readStorage<Partial<BingePlayerOptions>>(
-      STORAGE_KEYS.playerOptions,
-      {},
-    );
-    return { ...DEFAULT_PLAYER_OPTIONS, ...stored };
+    const stored = readStorage<
+      Partial<BingePlayerOptions> & { subFallback?: boolean }
+    >(STORAGE_KEYS.playerOptions, {});
+    const { subFallback, ...rest } = stored;
+    const migrated: BingePlayerOptions = {
+      ...DEFAULT_PLAYER_OPTIONS,
+      ...rest,
+    };
+    // Migra parâmetro antigo sub_fallback -> sub_os e padrão por -> pob (PT-BR)
+    if (rest.subOs === undefined && subFallback !== undefined) {
+      migrated.subOs = subFallback;
+    }
+    if (rest.subLang === 'por') {
+      migrated.subLang = 'pob';
+    }
+    return migrated;
   });
 
   const [favorites, setFavorites] = useState<MediaItemSummary[]>(() =>
