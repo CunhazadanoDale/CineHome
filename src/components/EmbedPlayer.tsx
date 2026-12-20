@@ -8,9 +8,9 @@ interface EmbedPlayerProps {
 }
 
 /**
- * Player iframe minimalista e fiel ao contrato do embedmovies.org / myembed.biz:
- * - Sem atributo `sandbox` ou `referrerPolicy` restritivo
- * - Mantém width="100%", height="600", frameBorder="0", allowFullScreen, loading="lazy"
+ * Player iframe seguindo exatamente a documentação da BingeAPI:
+ * <iframe src="..." width="100%" height="100%" frameborder="0"
+ *   allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
  */
 export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
   const [copied, setCopied] = useState(false);
@@ -50,7 +50,7 @@ export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="hidden sm:inline text-emerald-400">Copiada</span>
+                <span className="hidden text-emerald-400 sm:inline">Copiada</span>
               </>
             ) : (
               <>
@@ -73,17 +73,17 @@ export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
         </div>
       </div>
 
-      <div className="relative w-full bg-black">
+      <div className="relative aspect-video w-full bg-black">
         <iframe
           key={src}
           src={src}
           width="100%"
-          height="600"
+          height="100%"
           frameBorder="0"
+          allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
           allowFullScreen
-          loading="lazy"
           title={title}
-          className="block h-[360px] w-full sm:h-[480px] lg:h-[600px]"
+          className="absolute inset-0 block h-full w-full"
         />
       </div>
 
@@ -91,7 +91,7 @@ export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
         <code className="truncate font-mono text-zinc-400">{src}</code>
         <span className="inline-flex shrink-0 items-center gap-1 text-zinc-500">
           <Maximize2 className="h-3 w-3" />
-          Tela cheia disponível no player
+          BingeAPI • Tela cheia disponível
         </span>
       </div>
     </div>
