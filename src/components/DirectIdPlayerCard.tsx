@@ -5,53 +5,60 @@ import { buildEmbedUrl, isValidMediaId } from '../lib/embed';
 import { useAppState } from '../context/AppStateContext';
 import type { MediaType } from '../types/media';
 
-const QUICK_EXAMPLES: { label: string; mediaType: MediaType; id: string; note: string }[] = [
+const QUICK_EXAMPLES: {
+  label: string;
+  mediaType: MediaType;
+  id: string;
+  season?: number;
+  episode?: number;
+  note: string;
+}[] = [
+  { label: 'Inception', mediaType: 'movie', id: '27205', note: 'TMDB 27205' },
+  { label: 'Inception (IMDb)', mediaType: 'movie', id: 'tt1375666', note: 'tt1375666' },
+  {
+    label: 'Breaking Bad S01E01',
+    mediaType: 'tv',
+    id: 'tt0903747',
+    season: 1,
+    episode: 1,
+    note: 'tt0903747',
+  },
   { label: 'Filme #1257147', mediaType: 'movie', id: '1257147', note: 'do filme.html' },
-  { label: 'Série #156390', mediaType: 'tv', id: '156390', note: 'do index.html' },
-  { label: 'Clube da Luta', mediaType: 'movie', id: '550', note: 'TMDB 550' },
-  { label: 'IMDB tt0137523', mediaType: 'movie', id: 'tt0137523', note: 'exemplo IMDB' },
 ];
 
 export function DirectIdPlayerCard() {
   const navigate = useNavigate();
-  const { embedBaseUrl } = useAppState();
+  const { embedBaseUrl, playerOptions } = useAppState();
   const [mediaType, setMediaType] = useState<MediaType>('movie');
   const [id, setId] = useState('');
-  const [season, setSeason] = useState('');
-  const [episode, setEpisode] = useState('');
+  const [season, setSeason] = useState('1');
+  const [episode, setEpisode] = useState('1');
   const [error, setError] = useState('');
 
-  const previewUrl = isValidMediaId(id)
-    ? buildEmbedUrl({
-        baseUrl: embedBaseUrl,
-        mediaType,
-        id,
-        season: mediaType === 'tv' ? season : undefined,
-        episode: mediaType === 'tv' ? episode : undefined,
-      })
-    : buildEmbedUrl({
-        baseUrl: embedBaseUrl,
-        mediaType,
-        id: mediaType === 'movie' ? '1257147' : '156390',
-        season: mediaType === 'tv' && season ? season : undefined,
-        episode: mediaType === 'tv' && episode ? episode : undefined,
-      });
+  const previewUrl = buildEmbedUrl({
+    baseUrl: embedBaseUrl,
+    mediaType,
+    id: isValidMediaId(id) ? id : mediaType === 'movie' ? '27205' : 'tt0903747',
+    season: mediaType === 'tv' ? Math.max(1, Number(season) || 1) : undefined,
+    episode: mediaType === 'tv' ? Math.max(1, Number(episode) || 1) : undefined,
+    options: playerOptions,
+  });
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const cleanId = id.trim();
     if (!isValidMediaId(cleanId)) {
-      setError('Digite um ID válido do TMDB (ex: 550) ou IMDB (ex: tt0137523).');
+      setError('Digite um ID válido do IMDb (ex: tt1375666) ou TMDB (ex: 27205).');
       return;
     }
     setError('');
-    const params = new URLSearchParams();
-    if (mediaType === 'tv' && season.trim() && episode.trim()) {
-      params.set('s', season.trim());
-      params.set('e', episode.trim());
+    if (mediaType === 'tv') {
+      const s = Math.max(1, Number(season) || 1);
+      const ep = Math.max(1, Number(episode) || 1);
+      navigate(`/assistir/tv/${cleanId}?s=${s}&e=${ep}`);
+    } else {
+      navigate(`/assistir/movie/${cleanId}`);
     }
-    const qs = params.toString();
-    navigate(`/assistir/${mediaType}/${cleanId}${qs ? `?${qs}` : ''}`);
   };
 
   return (
@@ -63,10 +70,10 @@ export function DirectIdPlayerCard() {
           </span>
           <div>
             <h2 className="text-base font-bold text-white sm:text-lg">
-              Abrir direto por ID (TMDB ou IMDB)
+              Abrir direto por ID (IMDb ou TMDB)
             </h2>
             <p className="text-xs text-zinc-400">
-              Funciona mesmo sem chave da API do TMDB configurada.
+              Roda direto na BingeAPI — séries sempre com temporada e episódio ≥ 1.
             </p>
           </div>
         </div>
@@ -109,8 +116,8 @@ export function DirectIdPlayerCard() {
           }}
           placeholder={
             mediaType === 'movie'
-              ? 'ID TMDB (ex: 1257147) ou IMDB (ex: tt0137523)'
-              : 'ID TMDB (ex: 156390) ou IMDB'
+              ? 'ID IMDb (ex: tt1375666) ou TMDB (ex: 27205)'
+              : 'ID IMDb (ex: tt0903747) ou TMDB (ex: 1396)'
           }
           className={`rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-rose-500/60 focus:ring-2 focus:ring-rose-500/20 ${
             mediaType === 'tv' ? 'md:col-span-4' : 'md:col-span-8'
@@ -124,7 +131,7 @@ export function DirectIdPlayerCard() {
               min="1"
               value={season}
               onChange={(e) => setSeason(e.target.value)}
-              placeholder="Temp (opc.)"
+              placeholder="Temp (≥ 1)"
               className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-rose-500/60 md:col-span-2"
             />
             <input
@@ -132,7 +139,7 @@ export function DirectIdPlayerCard() {
               min="1"
               value={episode}
               onChange={(e) => setEpisode(e.target.value)}
-              placeholder="Ep (opc.)"
+              placeholder="Ep (≥ 1)"
               className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-rose-500/60 md:col-span-2"
             />
           </>
@@ -156,7 +163,13 @@ export function DirectIdPlayerCard() {
             <button
               key={`${ex.mediaType}-${ex.id}`}
               type="button"
-              onClick={() => navigate(`/assistir/${ex.mediaType}/${ex.id}`)}
+              onClick={() =>
+                navigate(
+                  ex.mediaType === 'tv' && ex.season && ex.episode
+                    ? `/assistir/tv/${ex.id}?s=${ex.season}&e=${ex.episode}`
+                    : `/assistir/${ex.mediaType}/${ex.id}`,
+                )
+              }
               className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-zinc-300 transition hover:border-rose-500/40 hover:text-white"
               title={ex.note}
             >
