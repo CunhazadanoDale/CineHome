@@ -33,6 +33,7 @@ O player também suporta opções configuráveis pela UI (salvas no `localStorag
 - **Página de detalhes e player**: pôster, backdrop, sinopse, nota, ano, duração, gêneros, prêmios, elenco, lista de temporadas/episódios com thumbnail e navegação **Anterior / Próximo episódio**
 - **Player direto por ID** (IMDb ou TMDB) com atalhos rápidos (`27205`, `tt1375666`, `tt0903747`)
 - **Favoritos (Minha Lista)** e **Continuar assistindo** persistidos no `localStorage`
+- **PWA instalável** (`manifest.webmanifest`, ícones PNG `192×192`, `512×512`, `maskable`, `apple-touch-icon` e service worker seguro) — pode ser instalado na tela inicial do celular ou desktop e abrir em tela cheia
 - **Migração automática** caso o navegador tenha salvo o antigo `myembed.biz` no `localStorage`
 
 ## Stack
