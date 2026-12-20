@@ -91,16 +91,12 @@ export function Navbar() {
           <button
             type="button"
             onClick={openSettings}
-            className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition ${
-              hasTmdbKey
-                ? 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800'
-                : 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-            }`}
-            title="Configurações da API do TMDB e player"
+            className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
+            title="Configurações do player BingeAPI e fonte de dados"
           >
             <Settings className="h-4 w-4" />
             <span className="hidden lg:inline">
-              {hasTmdbKey ? 'Configurar' : 'Adicionar chave TMDB'}
+              {hasTmdbKey ? 'TMDB pt-BR' : 'Player'}
             </span>
           </button>
 
