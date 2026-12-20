@@ -1,10 +1,11 @@
 // Service Worker mínimo para habilitar instalação PWA (Android/Desktop)
 // sem interferir no player embed nem nas chamadas de API externas.
 
-const CACHE_NAME = 'cine-home-shell-v1';
+const CACHE_NAME = 'cine-home-shell-v2';
 const APP_SHELL = [
   './',
   './index.html',
+  './favicon.svg',
   './manifest.webmanifest',
   './images/cine-home-icon.svg',
   './images/icon-192.png',

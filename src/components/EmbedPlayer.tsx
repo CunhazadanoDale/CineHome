@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { Check, Copy, ExternalLink, Maximize2, Play } from 'lucide-react';
+import { Cast, Check, Copy, ExternalLink, Maximize2, Play } from 'lucide-react';
+
+interface PresentationConnectionLike extends EventTarget {
+  state: string;
+}
+
+interface PresentationWindow extends Window {
+  PresentationRequest?: new (urls: string[]) => {
+    start(): Promise<PresentationConnectionLike>;
+  };
+}
 
 interface EmbedPlayerProps {
   src: string;
@@ -14,6 +24,27 @@ interface EmbedPlayerProps {
  */
 export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
   const [copied, setCopied] = useState(false);
+  const [castMessage, setCastMessage] = useState('');
+
+  const handleCast = async () => {
+    const PresentationRequestConstructor = (window as PresentationWindow)
+      .PresentationRequest;
+
+    if (!PresentationRequestConstructor) {
+      setCastMessage(
+        'Transmissão não suportada neste navegador. Tente pelo Chrome em um dispositivo compatível.',
+      );
+      return;
+    }
+
+    setCastMessage('');
+    try {
+      await new PresentationRequestConstructor([src]).start();
+      setCastMessage('Player enviado para a tela selecionada.');
+    } catch {
+      setCastMessage('Não foi possível conectar. Verifique se a TV está disponível.');
+    }
+  };
 
   const handleCopy = async () => {
     try {
@@ -41,6 +72,16 @@ export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleCast}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/70 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-600 hover:bg-zinc-700/80"
+            title="Transmitir o player para uma tela compatível"
+          >
+            <Cast className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Transmitir</span>
+          </button>
+
           <button
             type="button"
             onClick={handleCopy}
@@ -72,6 +113,12 @@ export function EmbedPlayer({ src, title, subtitle }: EmbedPlayerProps) {
           </a>
         </div>
       </div>
+
+      {castMessage && (
+        <p role="status" className="border-t border-zinc-800/80 bg-zinc-950/60 px-4 py-2 text-xs text-zinc-400">
+          {castMessage}
+        </p>
+      )}
 
       <div className="relative aspect-video w-full bg-black">
         <iframe
