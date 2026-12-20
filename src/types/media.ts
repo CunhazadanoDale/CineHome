@@ -1,13 +1,19 @@
 export type MediaType = 'movie' | 'tv';
 
 export interface MediaItemSummary {
+  /** Aceita ID IMDb (ex: tt1375666) ou TMDB (ex: 27205) */
   id: number | string;
+  imdbId?: string;
+  tmdbId?: number;
   mediaType: MediaType;
   title: string;
   originalTitle?: string;
   overview?: string;
   posterPath?: string | null;
   backdropPath?: string | null;
+  /** URLs completas (usadas pelo Cinemeta/IMDb sem precisar de chave TMDB) */
+  posterUrl?: string | null;
+  backdropUrl?: string | null;
   releaseDate?: string;
   voteAverage?: number;
 }
@@ -22,6 +28,44 @@ export interface WatchHistoryItem extends MediaItemSummary {
 export interface TmdbGenre {
   id: number;
   name: string;
+}
+
+export interface NormalizedEpisode {
+  id: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  name: string;
+  overview?: string;
+  thumbnailUrl?: string | null;
+  runtime?: string | number | null;
+  airDate?: string | null;
+  rating?: number | null;
+}
+
+export interface NormalizedDetails {
+  id: string | number;
+  imdbId?: string;
+  tmdbId?: number;
+  mediaType: MediaType;
+  title: string;
+  tagline?: string;
+  overview?: string;
+  posterUrl?: string | null;
+  backdropUrl?: string | null;
+  releaseYear?: string;
+  runtime?: string | number | null;
+  rating?: number;
+  genres: string[];
+  cast: string[];
+  director?: string[];
+  awards?: string;
+  status?: string;
+  seasons: {
+    seasonNumber: number;
+    name: string;
+    episodeCount: number;
+  }[];
+  episodesBySeason: Record<number, NormalizedEpisode[]>;
 }
 
 export interface TmdbSeasonSummary {
