@@ -8,20 +8,23 @@ export interface BingePlayerOptions {
   autoplay?: boolean;
   /** Cor de destaque em hex sem # (ex: f43f5e) */
   color?: string;
-  /** Idioma preferencial da legenda (ex: por, eng, spa) ou vazio para desligado */
+  /** Idioma preferencial da legenda: pob (PT-BR), por (PT-PT), eng, spa ou vazio */
   subLang?: string;
-  /** Busca legenda no OpenSubtitles se o servidor não tiver no idioma escolhido */
-  subFallback?: boolean;
+  /** Usa OpenSubtitles automaticamente (sub_os=1) quando o servidor não tiver legenda no idioma */
+  subOs?: boolean;
   /** Inicia próximo episódio automaticamente */
   autoNext?: boolean;
+  /** Ordem preferida de servidores BingeAPI, separados por vírgula (ex: 95,87,80,84) */
+  servers?: string;
 }
 
 export const DEFAULT_PLAYER_OPTIONS: BingePlayerOptions = {
   autoplay: false,
   color: 'f43f5e',
-  subLang: 'por',
-  subFallback: true,
+  subLang: 'pob',
+  subOs: true,
   autoNext: true,
+  servers: '',
 };
 
 export function normalizeEmbedBaseUrl(url: string): string {
@@ -43,10 +46,13 @@ export interface EmbedUrlParams {
 }
 
 /**
- * Monta a URL exatamente no padrão da documentação da BingeAPI (https://bingeapi.com/docs/):
+ * Monta a URL exatamente no padrão da documentação oficial da BingeAPI (https://bingeapi.com/docs/):
  * - Filme: {base}/embed/movie/{id}
  * - Série: {base}/embed/tv/{id}/{season}/{episode}
  *   (season e episode começam em 1; specials temporada 0 não existem na BingeAPI)
+ * - Legenda PT-BR: sub_lang=pob
+ * - Fallback OpenSubtitles: sub_os=1
+ * - Prioridade de servidores: servers=95,87,80
  */
 export function buildEmbedUrl({
   baseUrl = DEFAULT_EMBED_BASE_URL,
@@ -79,12 +85,22 @@ export function buildEmbedUrl({
     }
     if (options.subLang && options.subLang.trim()) {
       params.set('sub_lang', options.subLang.trim());
-      if (options.subFallback) {
-        params.set('sub_fallback', '1');
+      if (options.subOs) {
+        params.set('sub_os', '1');
       }
     }
     if (options.autoNext === false) {
       params.set('autonext', '0');
+    }
+    if (options.servers && options.servers.trim()) {
+      const cleanServers = options.servers
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => /^\d+$/.test(s))
+        .join(',');
+      if (cleanServers) {
+        params.set('servers', cleanServers);
+      }
     }
   }
 
