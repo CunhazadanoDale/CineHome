@@ -7,12 +7,18 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { DEFAULT_EMBED_BASE_URL, normalizeEmbedBaseUrl } from '../lib/embed';
+import {
+  DEFAULT_EMBED_BASE_URL,
+  DEFAULT_PLAYER_OPTIONS,
+  normalizeEmbedBaseUrl,
+  type BingePlayerOptions,
+} from '../lib/embed';
 import type { MediaItemSummary, MediaType, WatchHistoryItem } from '../types/media';
 
 const STORAGE_KEYS = {
   tmdbKey: 'cinehome.tmdb_key',
   embedBaseUrl: 'cinehome.embed_base_url',
+  playerOptions: 'cinehome.player_options',
   favorites: 'cinehome.favorites',
   history: 'cinehome.history',
 } as const;
@@ -43,6 +49,8 @@ interface AppStateContextValue {
   setTmdbKey: (key: string) => void;
   embedBaseUrl: string;
   setEmbedBaseUrl: (url: string) => void;
+  playerOptions: BingePlayerOptions;
+  setPlayerOptions: (options: BingePlayerOptions) => void;
   favorites: MediaItemSummary[];
   isFavorite: (mediaType: MediaType, id: string | number) => boolean;
   toggleFavorite: (item: MediaItemSummary) => void;
@@ -75,7 +83,19 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const [embedBaseUrl, setEmbedBaseUrlState] = useState<string>(() => {
     const stored = readStorage<string>(STORAGE_KEYS.embedBaseUrl, '');
-    return stored ? normalizeEmbedBaseUrl(stored) : DEFAULT_EMBED_BASE_URL;
+    // Migra automaticamente do antigo myembed.biz (offline) para bingeapi.st
+    if (!stored || stored.includes('myembed.biz')) {
+      return DEFAULT_EMBED_BASE_URL;
+    }
+    return normalizeEmbedBaseUrl(stored);
+  });
+
+  const [playerOptions, setPlayerOptionsState] = useState<BingePlayerOptions>(() => {
+    const stored = readStorage<Partial<BingePlayerOptions>>(
+      STORAGE_KEYS.playerOptions,
+      {},
+    );
+    return { ...DEFAULT_PLAYER_OPTIONS, ...stored };
   });
 
   const [favorites, setFavorites] = useState<MediaItemSummary[]>(() =>
@@ -97,6 +117,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [embedBaseUrl]);
 
   useEffect(() => {
+    writeStorage(STORAGE_KEYS.playerOptions, playerOptions);
+  }, [playerOptions]);
+
+  useEffect(() => {
     writeStorage(STORAGE_KEYS.favorites, favorites);
   }, [favorites]);
 
@@ -110,6 +134,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const setEmbedBaseUrl = useCallback((url: string) => {
     setEmbedBaseUrlState(normalizeEmbedBaseUrl(url));
+  }, []);
+
+  const setPlayerOptions = useCallback((options: BingePlayerOptions) => {
+    setPlayerOptionsState(options);
   }, []);
 
   const isFavorite = useCallback(
@@ -174,6 +202,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const resetAllData = useCallback(() => {
     setTmdbKeyState('');
     setEmbedBaseUrlState(DEFAULT_EMBED_BASE_URL);
+    setPlayerOptionsState(DEFAULT_PLAYER_OPTIONS);
     setFavorites([]);
     setHistory([]);
     Object.values(STORAGE_KEYS).forEach((k) => {
@@ -195,6 +224,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setTmdbKey,
       embedBaseUrl,
       setEmbedBaseUrl,
+      playerOptions,
+      setPlayerOptions,
       favorites,
       isFavorite,
       toggleFavorite,
@@ -213,6 +244,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setTmdbKey,
       embedBaseUrl,
       setEmbedBaseUrl,
+      playerOptions,
+      setPlayerOptions,
       favorites,
       isFavorite,
       toggleFavorite,
