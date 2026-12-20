@@ -5,12 +5,17 @@ import {
   ChevronLeft,
   ChevronRight,
   Film,
-  KeyRound,
   Search,
   Tv,
 } from 'lucide-react';
 import { MediaCard, MediaCardSkeleton } from '../components/MediaCard';
 import { useAppState } from '../context/AppStateContext';
+import {
+  CINEMETA_GENRES,
+  GENRE_LABELS_PT,
+  getCinemetaCatalog,
+  searchCinemeta,
+} from '../lib/cinemeta';
 import {
   discoverByGenre,
   getGenres,
@@ -18,15 +23,20 @@ import {
 } from '../lib/tmdb';
 import type { MediaType } from '../types/media';
 
+const CINEMETA_PAGE_SIZE = 20;
+
 export function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { tmdbKey, hasTmdbKey, openSettings } = useAppState();
+  const { tmdbKey, hasTmdbKey } = useAppState();
 
   const initialQuery = searchParams.get('q') || '';
   const [inputValue, setInputValue] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const [browseType, setBrowseType] = useState<MediaType>('movie');
-  const [selectedGenre, setSelectedGenre] = useState<number | null>(null);
+  const [selectedTmdbGenre, setSelectedTmdbGenre] = useState<number | null>(null);
+  const [selectedCinemetaGenre, setSelectedCinemetaGenre] = useState<string | null>(
+    null,
+  );
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -43,65 +53,94 @@ export function SearchPage() {
     return () => clearTimeout(timer);
   }, [inputValue]);
 
-  const genresQuery = useQuery({
+  // --- Cinemeta (padrão, sem API key, retorna IDs IMDb) ---
+  const cinemetaSearchQuery = useQuery({
+    queryKey: ['cinemeta-search', debouncedQuery],
+    queryFn: () => searchCinemeta(debouncedQuery, 'all'),
+    enabled: !hasTmdbKey && debouncedQuery.length > 0,
+    staleTime: 1000 * 60 * 5,
+  });
+
+  const cinemetaDiscoverQuery = useQuery({
+    queryKey: ['cinemeta-discover', browseType, selectedCinemetaGenre, page],
+    queryFn: () =>
+      getCinemetaCatalog(browseType, 'top', {
+        genre: selectedCinemetaGenre,
+        skip: (page - 1) * CINEMETA_PAGE_SIZE,
+      }),
+    enabled: !hasTmdbKey && debouncedQuery.length === 0,
+    staleTime: 1000 * 60 * 10,
+  });
+
+  // --- TMDB (opcional, se o usuário informou chave nas configurações) ---
+  const tmdbGenresQuery = useQuery({
     queryKey: ['genres', browseType, tmdbKey],
     queryFn: () => getGenres(tmdbKey, browseType),
     enabled: hasTmdbKey,
     staleTime: 1000 * 60 * 60,
   });
 
-  const searchQuery = useQuery({
+  const tmdbSearchQuery = useQuery({
     queryKey: ['search', debouncedQuery, page, tmdbKey],
     queryFn: () => searchMulti(tmdbKey, debouncedQuery, page),
     enabled: hasTmdbKey && debouncedQuery.length > 0,
     staleTime: 1000 * 60 * 5,
   });
 
-  const discoverQuery = useQuery({
-    queryKey: ['discover', browseType, selectedGenre, page, tmdbKey],
+  const tmdbDiscoverQuery = useQuery({
+    queryKey: ['discover', browseType, selectedTmdbGenre, page, tmdbKey],
     queryFn: () =>
-      discoverByGenre(tmdbKey, browseType, selectedGenre, page),
+      discoverByGenre(tmdbKey, browseType, selectedTmdbGenre, page),
     enabled: hasTmdbKey && debouncedQuery.length === 0,
     staleTime: 1000 * 60 * 5,
   });
 
-  const activeQuery =
-    debouncedQuery.length > 0 ? searchQuery : discoverQuery;
+  const isLoading = hasTmdbKey
+    ? debouncedQuery
+      ? tmdbSearchQuery.isLoading
+      : tmdbDiscoverQuery.isLoading
+    : debouncedQuery
+      ? cinemetaSearchQuery.isLoading
+      : cinemetaDiscoverQuery.isLoading;
 
-  const items = activeQuery.data?.items || [];
-  const totalPages = activeQuery.data?.totalPages || 1;
+  const error = hasTmdbKey
+    ? debouncedQuery
+      ? tmdbSearchQuery.error
+      : tmdbDiscoverQuery.error
+    : debouncedQuery
+      ? cinemetaSearchQuery.error
+      : cinemetaDiscoverQuery.error;
 
-  if (!hasTmdbKey) {
-    return (
-      <div className="mx-auto max-w-xl rounded-3xl border border-zinc-800 bg-zinc-900/50 p-8 text-center">
-        <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-400">
-          <KeyRound className="h-6 w-6" />
-        </span>
-        <h1 className="text-2xl font-bold text-white">
-          Configure sua chave do TMDB
-        </h1>
-        <p className="mt-2 text-sm text-zinc-400">
-          Para pesquisar por nome e explorar por gênero, adicione uma chave gratuita da
-          API do TMDB nas configurações.
-        </p>
-        <button
-          type="button"
-          onClick={openSettings}
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-rose-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-400"
-        >
-          <KeyRound className="h-4 w-4" />
-          Abrir Configurações
-        </button>
-      </div>
-    );
-  }
+  const items = hasTmdbKey
+    ? (debouncedQuery ? tmdbSearchQuery.data?.items : tmdbDiscoverQuery.data?.items) ||
+      []
+    : debouncedQuery
+      ? cinemetaSearchQuery.data || []
+      : (cinemetaDiscoverQuery.data || []).slice(0, CINEMETA_PAGE_SIZE);
+
+  const totalPages = hasTmdbKey
+    ? (debouncedQuery
+        ? tmdbSearchQuery.data?.totalPages
+        : tmdbDiscoverQuery.data?.totalPages) || 1
+    : debouncedQuery
+      ? 1
+      : 10;
 
   return (
     <div className="space-y-8">
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-          Explorar catálogo
-        </h1>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Explorar catálogo
+            </h1>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              {hasTmdbKey
+                ? 'Buscando via TMDB (pt-BR)'
+                : 'Buscando IDs IMDb via Cinemeta — grátis e sem chave API'}
+            </p>
+          </div>
+        </div>
 
         <div className="relative max-w-2xl">
           <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-zinc-400" />
@@ -117,7 +156,7 @@ export function SearchPage() {
                 setSearchParams({}, { replace: true });
               }
             }}
-            placeholder="Digite o nome de um filme ou série..."
+            placeholder="Digite o nome de um filme ou série (ex: Inception, Breaking Bad)..."
             className="w-full rounded-2xl border border-zinc-800 bg-zinc-900 py-3.5 pr-4 pl-12 text-base text-white placeholder-zinc-500 outline-none transition focus:border-rose-500/60 focus:ring-2 focus:ring-rose-500/20"
           />
         </div>
@@ -129,7 +168,8 @@ export function SearchPage() {
                 type="button"
                 onClick={() => {
                   setBrowseType('movie');
-                  setSelectedGenre(null);
+                  setSelectedTmdbGenre(null);
+                  setSelectedCinemetaGenre(null);
                   setPage(1);
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${
@@ -145,7 +185,8 @@ export function SearchPage() {
                 type="button"
                 onClick={() => {
                   setBrowseType('tv');
-                  setSelectedGenre(null);
+                  setSelectedTmdbGenre(null);
+                  setSelectedCinemetaGenre(null);
                   setPage(1);
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${
@@ -159,37 +200,73 @@ export function SearchPage() {
               </button>
             </div>
 
-            {genresQuery.data && genresQuery.data.length > 0 && (
+            {hasTmdbKey && tmdbGenresQuery.data && tmdbGenresQuery.data.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedGenre(null);
+                    setSelectedTmdbGenre(null);
                     setPage(1);
                   }}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                    selectedGenre === null
+                    selectedTmdbGenre === null
                       ? 'bg-zinc-100 text-zinc-950'
                       : 'border border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                   }`}
                 >
                   Todos
                 </button>
-                {genresQuery.data.map((genre) => (
+                {tmdbGenresQuery.data.map((genre) => (
                   <button
                     key={genre.id}
                     type="button"
                     onClick={() => {
-                      setSelectedGenre(genre.id);
+                      setSelectedTmdbGenre(genre.id);
                       setPage(1);
                     }}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                      selectedGenre === genre.id
+                      selectedTmdbGenre === genre.id
                         ? 'bg-zinc-100 text-zinc-950'
                         : 'border border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                     }`}
                   >
                     {genre.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {!hasTmdbKey && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCinemetaGenre(null);
+                    setPage(1);
+                  }}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                    selectedCinemetaGenre === null
+                      ? 'bg-zinc-100 text-zinc-950'
+                      : 'border border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                  }`}
+                >
+                  Todos
+                </button>
+                {CINEMETA_GENRES.map((genre) => (
+                  <button
+                    key={genre}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCinemetaGenre(genre);
+                      setPage(1);
+                    }}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                      selectedCinemetaGenre === genre
+                        ? 'bg-zinc-100 text-zinc-950'
+                        : 'border border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                    }`}
+                  >
+                    {GENRE_LABELS_PT[genre] || genre}
                   </button>
                 ))}
               </div>
@@ -205,25 +282,23 @@ export function SearchPage() {
         </p>
       )}
 
-      {activeQuery.isError && (
+      {error && (
         <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
-          {activeQuery.error instanceof Error
-            ? activeQuery.error.message
-            : 'Erro ao carregar resultados.'}
+          {error instanceof Error ? error.message : 'Erro ao carregar resultados.'}
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {activeQuery.isLoading
+        {isLoading
           ? Array.from({ length: 15 }).map((_, i) => <MediaCardSkeleton key={i} />)
           : items.map((item) => (
               <MediaCard key={`${item.mediaType}-${item.id}`} item={item} />
             ))}
       </div>
 
-      {!activeQuery.isLoading && items.length === 0 && (
+      {!isLoading && items.length === 0 && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-10 text-center text-sm text-zinc-400">
-          Nenhum título encontrado. Tente outro termo de busca ou gênero.
+          Nenhum título encontrado. Tente o título original em inglês ou outro gênero.
         </div>
       )}
 
@@ -242,7 +317,8 @@ export function SearchPage() {
             Anterior
           </button>
           <span className="text-sm text-zinc-400">
-            Página <strong className="text-white">{page}</strong> de {totalPages}
+            Página <strong className="text-white">{page}</strong>
+            {hasTmdbKey ? ` de ${totalPages}` : ''}
           </span>
           <button
             type="button"
