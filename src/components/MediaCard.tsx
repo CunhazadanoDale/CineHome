@@ -13,7 +13,7 @@ interface MediaCardProps {
 export function MediaCard({ item, badgeText, watchUrl }: MediaCardProps) {
   const { isFavorite, toggleFavorite } = useAppState();
   const favored = isFavorite(item.mediaType, item.id);
-  const poster = tmdbImageUrl(item.posterPath, 'w342');
+  const poster = item.posterUrl || tmdbImageUrl(item.posterPath, 'w342');
   const year = item.releaseDate ? item.releaseDate.slice(0, 4) : null;
   const href = watchUrl || `/assistir/${item.mediaType}/${item.id}`;
 
