@@ -174,7 +174,8 @@ export function SettingsModal() {
                   }
                   className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-rose-500"
                 >
-                  <option value="por">Português (por)</option>
+                  <option value="pob">Português BR (pob)</option>
+                  <option value="por">Português PT (por)</option>
                   <option value="eng">Inglês (eng)</option>
                   <option value="spa">Espanhol (spa)</option>
                   <option value="">Desligada</option>
@@ -208,20 +209,44 @@ export function SettingsModal() {
               </div>
             </div>
 
+            <div>
+              <label
+                htmlFor="binge-servers"
+                className="mb-1 block text-xs font-medium text-zinc-300"
+              >
+                Ordem de servidores{' '}
+                <span className="font-normal text-zinc-500">(opcional)</span>
+              </label>
+              <input
+                id="binge-servers"
+                type="text"
+                value={optionsDraft.servers || ''}
+                onChange={(e) =>
+                  setOptionsDraft((prev) => ({ ...prev, servers: e.target.value }))
+                }
+                placeholder="Ex: 95,87,80,84 (vazio = padrão BingeAPI)"
+                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-rose-500"
+              />
+              <p className="mt-1 text-[11px] text-zinc-500">
+                Servidor <code className="text-zinc-400">95</code> (Regulus) tem multi áudio
+                + legendas; <code className="text-zinc-400">87</code>/<code className="text-zinc-400">80</code>/<code className="text-zinc-400">84</code> têm legendas embutidas.
+              </p>
+            </div>
+
             <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-xs text-zinc-300">
               <label className="flex cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={Boolean(optionsDraft.subFallback)}
+                  checked={Boolean(optionsDraft.subOs)}
                   onChange={(e) =>
                     setOptionsDraft((prev) => ({
                       ...prev,
-                      subFallback: e.target.checked,
+                      subOs: e.target.checked,
                     }))
                   }
                   className="accent-rose-500"
                 />
-                Fallback OpenSubtitles
+                Fallback OpenSubtitles (sub_os=1)
               </label>
               <label className="flex cursor-pointer items-center gap-2">
                 <input
