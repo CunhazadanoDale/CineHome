@@ -10,14 +10,23 @@ export function Footer() {
           <span>— Uso pessoal &amp; projeto de portfólio</span>
         </div>
         <p className="text-center sm:text-right">
-          Metadados fornecidos pela API do{' '}
+          Catálogo IMDb via{' '}
           <a
-            href="https://www.themoviedb.org/"
+            href="https://v3-cinemeta.strem.io/"
             target="_blank"
             rel="noopener noreferrer"
             className="text-zinc-300 underline decoration-zinc-700 underline-offset-2 hover:text-white"
           >
-            TMDB
+            Cinemeta
+          </a>{' '}
+          (sem chave API) • Player via{' '}
+          <a
+            href="https://bingeapi.com/docs/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-zinc-300 underline decoration-zinc-700 underline-offset-2 hover:text-white"
+          >
+            BingeAPI
           </a>
           . Este app não hospeda arquivos de mídia.
         </p>
