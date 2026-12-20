@@ -11,7 +11,10 @@ interface HeroBannerProps {
 export function HeroBanner({ item }: HeroBannerProps) {
   const { isFavorite, toggleFavorite } = useAppState();
   const favored = isFavorite(item.mediaType, item.id);
-  const backdrop = tmdbImageUrl(item.backdropPath || item.posterPath, 'w1280');
+  const backdrop =
+    item.backdropUrl ||
+    item.posterUrl ||
+    tmdbImageUrl(item.backdropPath || item.posterPath, 'w1280');
   const year = item.releaseDate ? item.releaseDate.slice(0, 4) : null;
   const href = `/assistir/${item.mediaType}/${item.id}`;
 
